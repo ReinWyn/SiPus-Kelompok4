@@ -101,6 +101,26 @@ int main() {
     cek(hapusBuku(d, "BK-004") && cariKode(d, "BK-004") == nullptr,
         "F1: hapus buku tidak dipinjam berhasil");
 
+    // --- Pengujian F5: Pencarian Judul & Binary Search Rekursif ---
+    cek(hitungCariJudul(d, "basis") == 1,
+        "F5: pencarian potongan judul tidak peka huruf besar/kecil");
+
+    urutkanKode(d);
+    int posAda      = binarySearchKode(d.data, 0, d.n - 1, "BK-003");
+    int posTidakAda = binarySearchKode(d.data, 0, d.n - 1, "BK-999");
+    cek(posAda == 2 && posTidakAda == -1,
+        "F5: binary search rekursif ditemukan dan tidak ditemukan");
+
+    // --- Pengujian F6 & Tambahan: Pengurutan Manual & Merge Sort ---
+    urutkanJudul(d);
+    cek(d.data[0].kode == "BK-001" && d.data[2].kode == "BK-002",
+        "F6: pengurutan berdasarkan judul");
+
+    int cmpMerge = mergeSortKode(d);
+    cek(d.data[0].kode == "BK-001" && d.data[1].kode == "BK-002" &&
+        d.data[2].kode == "BK-003" && cmpMerge >= 0,
+        "F6: merge sort rekursif mengurutkan kode");
+
     // --- Pengujian F7: Rekap 2D Kategori x Bulan ---
     int rekap[JML_KATEGORI][JML_BULAN];
     isiRekap(t, d, rekap);
@@ -114,3 +134,30 @@ int main() {
     int jmlRiwayat = 0;
     riwayatAnggotaRekursif(t.data, 0, t.n, "AG-001", jmlRiwayat);
     cek(jmlRiwayat == 3, "F8: riwayat transaksi anggota rekursif akurat");
+
+    // --- Pengujian Fitur Tambahan: Simpan & Muat Berkas (<fstream>) ---
+    bool tersimpan = simpanData(d, a, t, "uji_tmp");
+    DaftarBuku d2;
+    DaftarAnggota a2;
+    DaftarTransaksi t2;
+    inisialisasi(d2, 2);
+    inisialisasi(a2, 2);
+    inisialisasi(t2, 2);
+
+    bool termuat = muatData(d2, a2, t2, "uji_tmp");
+    cek(tersimpan && termuat && d2.n == d.n && a2.n == a.n && t2.n == t.n,
+        "Fitur Tambahan: simpan & muat berkas fstream");
+
+    // --- Pengujian Memori: Pastikan Seluruh Alokasi Dibebaskan Bersih ---
+    bebaskan(d);
+    bebaskan(a);
+    bebaskan(t);
+    bebaskan(d2);
+    bebaskan(a2);
+    bebaskan(t2);
+    cek(d.data == nullptr && a.data == nullptr && t.data == nullptr,
+        "Memori dibebaskan bersih");
+
+    cout << lulus << " lulus, " << gagal << " gagal\n";
+    return gagal == 0 ? 0 : 1;
+}
