@@ -1,8 +1,25 @@
+/*
+ * ============================================================================
+ * Berkas    : main.cpp
+ * Deskripsi : Antarmuka menu interaktif CLI untuk program SiPus.
+ *             Menangani validasi seluruh masukan pengguna dan memanggil fungsi
+ *             dari modul buku, anggota, dan transaksi.
+ * ============================================================================
+ */
 #include <iostream>
 #include <limits>
 #include "sipus.h"
 using namespace std;
 
+// ============================================================================
+// HELPER VALIDASI MASUKAN PENGGUNA
+// ============================================================================
+
+/*
+ * Membaca bilangan bulat dalam rentang [minVal, maxVal].
+ * Membersihkan error flag cin dan sisa buffer input agar program tidak
+ * terjebak infinite loop saat pengguna memasukkan huruf.
+ */
 static int bacaInt(const string& prompt, int minVal, int maxVal) {
     int nilai;
     while (true) {
@@ -23,6 +40,7 @@ static int bacaInt(const string& prompt, int minVal, int maxVal) {
     }
 }
 
+// Membaca satu baris teks penuh (termasuk spasi) & menolak masukan kosong
 static string bacaTeks(const string& prompt) {
     string s;
     while (true) {
@@ -33,6 +51,7 @@ static string bacaTeks(const string& prompt) {
     }
 }
 
+// Membaca tanggal format "dd mm yyyy" & memvalidasinya lewat tanggalValid()
 static Tanggal bacaTanggal(const string& prompt) {
     Tanggal t;
     while (true) {
@@ -51,6 +70,11 @@ static Tanggal bacaTanggal(const string& prompt) {
     }
 }
 
+// ============================================================================
+// SUB-MENU INTERAKTIF (F1 - F8 & FITUR TAMBAHAN)
+// ============================================================================
+
+// Sub-menu F1: Tambah, ubah, hapus, dan tampilkan data buku
 static void menuBuku(DaftarBuku& buku) {
     int pil;
     do {
@@ -115,48 +139,38 @@ static void menuBuku(DaftarBuku& buku) {
     } while (pil != 0);
 }
 
-static void menuAnggota(DaftarAnggota& anggota) {
+// Sub-menu F5: Pencarian buku by potongan judul atau binary search kode
+static void menuCariBuku(DaftarBuku& buku) {
     int pil;
     do {
-        cout << "\n--- Kelola Anggota ---\n"
-             << "1. Tambah Anggota\n"
-             << "2. Ubah Anggota\n"
-             << "3. Tampilkan Semua Anggota\n"
+        cout << "\n--- Cari Buku ---\n"
+             << "1. Cari Berdasarkan Potongan Judul\n"
+             << "2. Cari Berdasarkan Kode (Binary Search Rekursif)\n"
              << "0. Kembali\n";
-        pil = bacaInt("Pilihan: ", 0, 3);
+        pil = bacaInt("Pilihan: ", 0, 2);
 
         if (pil == 1) {
-            Anggota a;
-            a.id    = bacaTeks("ID anggota (AG-xxx) : ");
-            a.nama  = bacaTeks("Nama                : ");
-            a.prodi = bacaTeks("Program Studi       : ");
-            a.sedangPinjam = 0;
-
-            if (tambahAnggota(anggota, a)) {
-                cout << ">> Anggota berhasil ditambahkan.\n";
-            } else {
-                cout << ">> Gagal menambah anggota (format ID harus AG-xxx"
-                     << " dan tidak boleh ganda).\n";
-            }
+            string kata = bacaTeks("Kata kunci judul : ");
+            cariJudul(buku, kata);
         } else if (pil == 2) {
-            string id = bacaTeks("ID anggota yang diubah : ");
-            if (cariAnggotaConst(anggota, id) == nullptr) {
-                cout << ">> Anggota tidak ditemukan.\n";
+            string kode = bacaTeks("Kode buku : ");
+            urutkanKode(buku); // Prasyarat binary search: data terurut
+            int pos = binarySearchKode(buku.data, 0, buku.n - 1, kode);
+            if (pos != -1) {
+                const Buku& bk = buku.data[pos];
+                cout << ">> Ditemukan: " << bk.kode << " | " << bk.judul
+                     << " | " << bk.penulis << " | "
+                     << NAMA_KATEGORI[bk.kategori] << " | Tahun: "
+                     << bk.tahun << " | Stok: " << bk.stok << "\n";
             } else {
-                string nama  = bacaTeks("Nama baru  : ");
-                string prodi = bacaTeks("Prodi baru : ");
-                if (ubahAnggota(anggota, id, nama, prodi)) {
-                    cout << ">> Data anggota berhasil diperbarui.\n";
-                } else {
-                    cout << ">> Gagal memperbarui anggota.\n";
-                }
+                cout << ">> Buku dengan kode " << kode
+                     << " tidak ditemukan.\n";
             }
-        } else if (pil == 3) {
-            tampilAnggota(anggota);
         }
     } while (pil != 0);
 }
 
+// Sub-menu F6 & Tambahan: Daftar, urutkan buku, & bandingkan Merge Sort
 static void menuDaftarBuku(DaftarBuku& buku) {
     int pil;
     do {
@@ -181,7 +195,7 @@ static void menuDaftarBuku(DaftarBuku& buku) {
             urutkanPopuler(buku);
             tampilBuku(buku);
         } else if (pil == 5) {
-          
+            // Salin data agar kedua algoritma diuji pada masukan identik
             DaftarBuku salinan;
             inisialisasi(salinan, buku.kapasitas > 0 ? buku.kapasitas : 4);
             for (int i = 0; i < buku.n; i++) {
@@ -189,7 +203,7 @@ static void menuDaftarBuku(DaftarBuku& buku) {
             }
             int cmpSederhana = urutkanKodeSederhana(salinan);
             int cmpMerge     = mergeSortKode(buku);
-            bebaskan(salinan);
+            bebaskan(salinan); // Bebaskan salinan agar bebas bocor memori
 
             cout << ">> Perbandingan Selection Sort : "
                  << cmpSederhana << "\n";
@@ -200,182 +214,3 @@ static void menuDaftarBuku(DaftarBuku& buku) {
     } while (pil != 0);
 }
 
-static void menuPinjam(DaftarTransaksi& transaksi, DaftarBuku& buku,
-                       DaftarAnggota& anggota) {
-    string idAg   = bacaTeks("ID anggota           : ");
-    string kodeBk = bacaTeks("Kode buku            : ");
-    Tanggal tgl   = bacaTanggal("Tanggal (dd mm yyyy) : ");
-
-    if (pinjamBuku(transaksi, buku, anggota, idAg, kodeBk, tgl)) {
-        Tanggal batas = tambahHari(tgl, LAMA_PINJAM);
-        cout << ">> Berhasil. Nomor transaksi: "
-             << transaksi.data[transaksi.n - 1].nomor << "\n";
-        cout << ">> Batas kembali: " << batas.hari << "/" << batas.bulan
-             << "/" << batas.tahun << " (" << LAMA_PINJAM << " hari)\n";
-    } else {
-        cout << ">> Peminjaman ditolak (periksa ID anggota, kode buku,"
-             << " stok > 0, dan batas maksimal " << MAKS_PINJAM
-             << " buku).\n";
-    }
-}
-
-static void menuKembali(DaftarTransaksi& transaksi, DaftarBuku& buku,
-                        DaftarAnggota& anggota) {
-    int nomor   = bacaInt("Nomor transaksi              : ", 1, 1000000);
-    Tanggal tgl = bacaTanggal("Tanggal kembali (dd mm yyyy) : ");
-
-    if (kembalikanBuku(transaksi, buku, anggota, nomor, tgl)) {
-
-        int idx = -1;
-        for (int i = 0; i < transaksi.n; i++) {
-            if (transaksi.data[i].nomor == nomor) {
-                idx = i;
-                break;
-            }
-        }
-        int terlambat = 0, denda = 0;
-        if (idx != -1) {
-            hitungKeterlambatan(transaksi.data[idx].tglPinjam,
-                                transaksi.data[idx].tglKembali,
-                                terlambat, denda);
-        }
-        cout << ">> Pengembalian berhasil.\n";
-        cout << ">> Keterlambatan : " << terlambat << " hari\n";
-        cout << ">> Denda         : Rp" << denda << "\n";
-    } else {
-        cout << ">> Pengembalian gagal (nomor tidak ditemukan, sudah"
-             << " selesai, atau tanggal tidak valid).\n";
-    }
-}
-
-static void menuCariBuku(DaftarBuku& buku) {
-    int pil;
-    do {
-        cout << "\n--- Cari Buku ---\n"
-             << "1. Cari Berdasarkan Potongan Judul\n"
-             << "2. Cari Berdasarkan Kode (Binary Search Rekursif)\n"
-             << "0. Kembali\n";
-        pil = bacaInt("Pilihan: ", 0, 2);
-
-        if (pil == 1) {
-            string kata = bacaTeks("Kata kunci judul : ");
-            cariJudul(buku, kata);
-        } else if (pil == 2) {
-            string kode = bacaTeks("Kode buku : ");
-            urutkanKode(buku);
-            int pos = binarySearchKode(buku.data, 0, buku.n - 1, kode);
-            if (pos != -1) {
-                const Buku& bk = buku.data[pos];
-                cout << ">> Ditemukan: " << bk.kode << " | " << bk.judul
-                     << " | " << bk.penulis << " | "
-                     << NAMA_KATEGORI[bk.kategori] << " | Tahun: "
-                     << bk.tahun << " | Stok: " << bk.stok << "\n";
-            } else {
-                cout << ">> Buku dengan kode " << kode
-                     << " tidak ditemukan.\n";
-            }
-        }
-    } while (pil != 0);
-}
-
-static void menuLaporan(const DaftarTransaksi& transaksi,
-                        const DaftarBuku& buku) {
-    int pil;
-    do {
-        cout << "\n--- Laporan & Statistik ---\n"
-             << "1. Rekap Peminjaman per Kategori x Bulan\n"
-             << "2. Total Denda Seluruh Transaksi (Rekursif)\n"
-             << "3. Riwayat Transaksi Anggota (Rekursif)\n"
-             << "0. Kembali\n";
-        pil = bacaInt("Pilihan: ", 0, 3);
-
-        if (pil == 1) {
-            int rekap[JML_KATEGORI][JML_BULAN];
-            isiRekap(transaksi, buku, rekap);
-            tampilRekap(rekap, NAMA_KATEGORI);
-        } else if (pil == 2) {
-            int total = totalDendaRekursif(transaksi.data, transaksi.n);
-            cout << ">> Total denda seluruh transaksi: Rp" << total << "\n";
-        } else if (pil == 3) {
-            string idAg = bacaTeks("ID anggota : ");
-            int jumlah = 0;
-            riwayatAnggotaRekursif(transaksi.data, 0, transaksi.n,
-                                   idAg, jumlah);
-            if (jumlah == 0) {
-                cout << ">> Tidak ada riwayat transaksi untuk anggota "
-                     << idAg << ".\n";
-            }
-        }
-    } while (pil != 0);
-}
-
-static void menuBerkas(DaftarBuku& buku, DaftarAnggota& anggota,
-                       DaftarTransaksi& transaksi) {
-    int pil;
-    do {
-        cout << "\n--- Penyimpanan Berkas ---\n"
-             << "1. Simpan Data ke Berkas\n"
-             << "2. Muat Data dari Berkas\n"
-             << "0. Kembali\n";
-        pil = bacaInt("Pilihan: ", 0, 2);
-
-        if (pil == 1) {
-            string prefix = bacaTeks(
-                "Prefix nama berkas (contoh: data_sipus) : "
-            );
-            if (simpanData(buku, anggota, transaksi, prefix)) {
-                cout << ">> Data berhasil disimpan.\n";
-            } else {
-                cout << ">> Gagal menyimpan data.\n";
-            }
-        } else if (pil == 2) {
-            string prefix = bacaTeks(
-                "Prefix nama berkas (contoh: data_sipus) : "
-            );
-            if (muatData(buku, anggota, transaksi, prefix)) {
-                cout << ">> Data berhasil dimuat.\n";
-            } else {
-                cout << ">> Gagal memuat data (berkas tidak ditemukan"
-                     << " atau rusak).\n";
-            }
-        }
-    } while (pil != 0);
-}
-
-int main() {
-    DaftarBuku buku;
-    DaftarAnggota anggota;
-    DaftarTransaksi transaksi;
-
-    inisialisasi(buku, 4);
-    inisialisasi(anggota, 4);
-    inisialisasi(transaksi, 4);
-
-    int pilihan;
-    do {
-        cout << "\n===== SiPus: Perpustakaan Mini =====\n"
-             << "1. Kelola Buku         5. Kembalikan Buku\n"
-             << "2. Kelola Anggota      6. Cari Buku\n"
-             << "3. Daftar Buku         7. Laporan Bulanan\n"
-             << "4. Pinjam Buku         8. Simpan/Muat Berkas\n"
-             << "0. Keluar\n";
-        pilihan = bacaInt("Pilihan: ", 0, 8);
-
-        switch (pilihan) {
-            case 1: menuBuku(buku); break;
-            case 2: menuAnggota(anggota); break;
-            case 3: menuDaftarBuku(buku); break;
-            case 4: menuPinjam(transaksi, buku, anggota); break;
-            case 5: menuKembali(transaksi, buku, anggota); break;
-            case 6: menuCariBuku(buku); break;
-            case 7: menuLaporan(transaksi, buku); break;
-            case 8: menuBerkas(buku, anggota, transaksi); break;
-            case 0: cout << "Terima kasih telah menggunakan SiPus.\n"; break;
-        }
-    } while (pilihan != 0);
-
-    bebaskan(buku);
-    bebaskan(anggota);
-    bebaskan(transaksi);
-    return 0;
-}
