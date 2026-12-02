@@ -60,7 +60,7 @@ bool tambahAnggota(DaftarAnggota& d, const Anggota& a) {
     if (!formatIdAnggotaValid(a.id)) return false;
     if (a.nama.empty() || a.prodi.empty()) return false;
     if (a.sedangPinjam < 0 || a.sedangPinjam > MAKS_PINJAM) return false;
-    if (cariAnggotaConst(d, a.id) != nullptr) return false;
+    if (cariAnggotaConst(d, a.id) != nullptr) return false; // Tolak ganda
 
     if (d.n == d.kapasitas) {
         perbesarAnggota(d);
@@ -70,7 +70,8 @@ bool tambahAnggota(DaftarAnggota& d, const Anggota& a) {
     return true;
 }
 
-bool ubahAnggota(DaftarAnggota& d, const string& id, const string& namaBaru, const string& prodiBaru) {
+bool ubahAnggota(DaftarAnggota& d, const string& id,
+                 const string& namaBaru, const string& prodiBaru) {
     Anggota* target = cariAnggota(d, id);
     if (target == nullptr) return false;
     if (namaBaru.empty() || prodiBaru.empty()) return false;
@@ -91,6 +92,7 @@ void tampilAnggota(const DaftarAnggota& d) {
          << setw(24) << "Prodi"
          << setw(10) << "Pinjaman" << "\n";
     cout << string(70, '-') << "\n";
+
     for (int i = 0; i < d.n; i++) {
         cout << left
              << setw(10) << d.data[i].id
